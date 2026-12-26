@@ -7,7 +7,7 @@ var names;
 var personalities;  
 var races;
 
-logsOn = false;
+var logsOn = false;
 
 export default function generate(settings, custom){
 	setTraits(settings, custom)

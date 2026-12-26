@@ -1,11 +1,18 @@
 import React from 'react';
-import {View, TextInput, ImageBackground, TouchableOpacity, Image, StyleSheet, ScrollView, Text, Keyboard, FlatList, AppState, AsyncStorage, Modal, Picker, Dimensions, Alert, PermissionsAndroid }  from 'react-native';
+import {View, TextInput, ImageBackground, TouchableOpacity, Image, StyleSheet, ScrollView, Text, Keyboard, FlatList, AppState, Modal, Alert, Platform }  from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import generator from './src/generator.js'	
 import {Mutex} from 'async-mutex'
-import MultiSelect from 'react-native-multiple-select';
+import MultiSelect from './src/MultiSelect.js';
+import Picker from './src/Picker.js';
 import uuid from 'react-native-uuid'
-import fs from 'react-native-fs'
-import DocumentPicker from 'react-native-document-picker';
+import BlobUtil from 'react-native-blob-util'
+import {errorCodes, isErrorWithCode, pick, saveDocuments, types} from '@react-native-documents/picker';
+
+const EXPORT_FILE = 'NPCG.txt'
+
+const isCancel = (error) => isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED
 
 export default class App extends React.Component {
 	
@@ -21,9 +28,11 @@ export default class App extends React.Component {
 	// Text area: Displays the current NPC info, editable  
 	render() {
 		return (
+			<SafeAreaProvider>
 			<ImageBackground 
 				source={require('./src/Parchment.png')}
 				style={this.styles.background}>
+				<SafeAreaView style={this.styles.background}>
 				
 				{this.state.messages.intro && this.state.loaded && <View style={this.styles.overlay} />}
 				
@@ -50,8 +59,7 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state[this.state.settingsPage].Level}
 									style={this.styles.modalSettingPickerThin}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("Level", itemValue, this.state.settingsPage)}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("Level", itemValue, this.state.settingsPage)} >
 									
 									<Picker.Item label="0" value={0} />
 									<Picker.Item label="1" value={1} />
@@ -70,12 +78,11 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state[this.state.settingsPage].Class}
 									style={this.styles.modalSettingPicker}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("Class", itemValue, this.state.settingsPage)}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("Class", itemValue, this.state.settingsPage)} >
 									<Picker.Item label="Any" value="Any" />
 									{this.state.customTraits.classes.map(clas => {
 										return (
-											<Picker.Item label={clas.Name} value={clas.id} />
+											<Picker.Item key={clas.id} label={clas.Name} value={clas.id} />
 										);
 									})}
 									<Picker.Item label="Artificer" value="artificer" />
@@ -99,13 +106,12 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state[this.state.settingsPage].Race}
 									style={this.styles.modalSettingPicker}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("Race", itemValue, this.state.settingsPage)}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("Race", itemValue, this.state.settingsPage)} >
 									
 									<Picker.Item label="Any" value="Any" />
 									{this.state.customTraits.races.map(race => {
 										return (
-											<Picker.Item label={race.Name} value={race.id} />
+											<Picker.Item key={race.id} label={race.Name} value={race.id} />
 										);
 									})}
 									<Picker.Item label="Dragonborn" value="dragonborn" />
@@ -127,8 +133,7 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state[this.state.settingsPage].customRate}
 									style={this.styles.modalSettingPicker}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("customRate", itemValue, this.state.settingsPage)}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("customRate", itemValue, this.state.settingsPage)} >
 									<Picker.Item label="Not included" value="none" />
 									<Picker.Item label="Normal rate" value="normal" />
 									<Picker.Item label="Frequently appears" value="frequent" />
@@ -140,8 +145,7 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state[this.state.settingsPage].Equipment}
 									style={this.styles.modalSettingPickerThin}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("Equipment", itemValue, this.state.settingsPage)}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("Equipment", itemValue, this.state.settingsPage)} >
 									<Picker.Item label="0" value={0} />
 									<Picker.Item label="1" value={1} />
 									<Picker.Item label="2" value={2} />
@@ -157,8 +161,7 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state[this.state.settingsPage].Personality}
 									style={this.styles.modalSettingPickerThin}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("Personality", itemValue, this.state.settingsPage)}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("Personality", itemValue, this.state.settingsPage)} >
 									<Picker.Item label="0" value={0} />
 									<Picker.Item label="1" value={1} />
 									<Picker.Item label="2" value={2} />
@@ -173,8 +176,7 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state[this.state.settingsPage].Appearance}
 									style={this.styles.modalSettingPickerThin}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("Appearance", itemValue, this.state.settingsPage)}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("Appearance", itemValue, this.state.settingsPage)} >
 									
 									<Picker.Item label="0" value={0} />
 									<Picker.Item label="1" value={1} />
@@ -530,7 +532,7 @@ export default class App extends React.Component {
 						}
 
 						{this.state.customizePage == 'editAbility' &&
-						<ScrollView style={this.styles.modalScroll} ref={component => this.cusAbiScroll = component}>
+						<ScrollView style={this.styles.modalScroll} ref={component => {this.cusAbiScroll = component}}>
 							<TouchableOpacity
 								activeOpacity={0.5}
 								style={this.styles.backButton}
@@ -562,8 +564,7 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state.newTrait.levelReq}
 									style={this.styles.modalSettingPickerThin}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("levelReq", itemValue, 'newTrait')}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("levelReq", itemValue, 'newTrait')} >
 									<Picker.Item label="0" value={0} />
 									<Picker.Item label="1" value={1} />
 									<Picker.Item label="2" value={2} />
@@ -571,20 +572,11 @@ export default class App extends React.Component {
 									<Picker.Item label="4" value={4} />
 								</Picker>
 							</View>
-							{/* Read README.txt to modify MultiSelect if you just installed node_modules */}
 							<MultiSelect
-								hideTags
 								items={this.getAllClassesForReq().map(clas => { return {Name: clas.Name, id: clas.Properties[0]}})}
-								uniqueKey="id"
 								onSelectedItemsChange={ selectedItems => this.setState({ newTrait: {...this.state.newTrait, classReq: selectedItems} }) }
 								selectedItems={this.state.newTrait.classReq}
 								selectText="Class Specific"
-								displayKey="Name"
-								submitButtonText="Done"
-								styleDropdownMenuSubsection = {this.styles.multiSelectBackground}
-								styleTextDropdown={this.styles.multiSelectText}
-								styleTextDropdownSelected={this.styles.multiSelectTextSmall}
-								searchInputStyle={this.styles.multiSelectSearch}
 							/>
 							<View style={this.styles.modalSettingContainer}>
 								<TouchableOpacity
@@ -635,7 +627,7 @@ export default class App extends React.Component {
 						}
 
 						{this.state.customizePage == 'editEquipment' &&
-						<ScrollView style={this.styles.modalScroll} ref={component => this.cusEquScroll = component}>
+						<ScrollView style={this.styles.modalScroll} ref={component => {this.cusEquScroll = component}}>
 							<TouchableOpacity
 								activeOpacity={0.5}
 								style={this.styles.backButton}
@@ -667,8 +659,7 @@ export default class App extends React.Component {
 								<Picker
 									selectedValue={this.state.newTrait.levelReq}
 									style={this.styles.modalSettingPickerThin}
-									onValueChange={(itemValue, itemIndex) => this.setSetting("levelReq", itemValue, 'newTrait')}
-									mode="dropdown" >
+									onValueChange={(itemValue, itemIndex) => this.setSetting("levelReq", itemValue, 'newTrait')} >
 									<Picker.Item label="0" value={0} />
 									<Picker.Item label="1" value={1} />
 									<Picker.Item label="2" value={2} />
@@ -676,19 +667,11 @@ export default class App extends React.Component {
 									<Picker.Item label="4" value={4} />
 								</Picker>
 							</View>
-							{/* Read README.txt to modify MultiSelect if you just installed node_modules */}
 							<MultiSelect
-								hideTags
 								items={this.getAllClassesForReq().map(clas => { return {Name: clas.Name, id: clas.Properties[0]}})}
-								uniqueKey="id"
 								onSelectedItemsChange={ selectedItems => this.setState({ newTrait: {...this.state.newTrait, classReq: selectedItems} }) }
 								selectedItems={this.state.newTrait.classReq}
 								selectText="Class Specific"
-								displayKey="Name"
-								submitButtonText="Done"
-								styleDropdownMenuSubsection = {this.styles.multiSelectBackground}
-								styleTextDropdown={this.styles.multiSelectText}
-								styleTextDropdownSelected={this.styles.multiSelectTextSmall}
 							/>
 							<View style={this.styles.modalSettingContainer}>
 								<TouchableOpacity
@@ -739,7 +722,7 @@ export default class App extends React.Component {
 						}
 
 						{this.state.customizePage == 'editRace' &&
-						<ScrollView style={this.styles.modalScroll} ref={component => this.cusRacScroll = component}>
+						<ScrollView style={this.styles.modalScroll} ref={component => {this.cusRacScroll = component}}>
 							<TouchableOpacity
 								activeOpacity={0.5}
 								style={this.styles.backButton}
@@ -774,8 +757,7 @@ export default class App extends React.Component {
 									<Picker
 										selectedValue={this.state.newTrait.primaryStat}
 										style={this.styles.modalSettingPickerMed}
-										onValueChange={(itemValue, itemIndex) => this.setSetting("primaryStat", itemValue, 'newTrait')}
-										mode="dropdown" >
+										onValueChange={(itemValue, itemIndex) => this.setSetting("primaryStat", itemValue, 'newTrait')} >
 										<Picker.Item label="Pick" value="" />
 										<Picker.Item label="STR" value="S" />
 										<Picker.Item label="CON" value="E" />
@@ -792,8 +774,7 @@ export default class App extends React.Component {
 									<Picker
 										selectedValue={this.state.newTrait.secondaryStat}
 										style={this.styles.modalSettingPickerMed}
-										onValueChange={(itemValue, itemIndex) => this.setSetting("secondaryStat", itemValue, 'newTrait')}
-										mode="dropdown" >
+										onValueChange={(itemValue, itemIndex) => this.setSetting("secondaryStat", itemValue, 'newTrait')} >
 										<Picker.Item label="Pick" value="" />
 										<Picker.Item label="STR" value="S" />
 										<Picker.Item label="CON" value="E" />
@@ -853,7 +834,7 @@ export default class App extends React.Component {
 						}
 
 						{this.state.customizePage == 'editClass' &&
-						<ScrollView style={this.styles.modalScroll} ref={component => this.cusClaScroll = component}>
+						<ScrollView style={this.styles.modalScroll} ref={component => {this.cusClaScroll = component}}>
 							<TouchableOpacity
 								activeOpacity={0.5}
 								style={this.styles.backButton}
@@ -898,8 +879,7 @@ export default class App extends React.Component {
 												this.setClassDefaults(itemValue)
 											})
 										}
-									}}
-									mode="dropdown" >
+									}} >
 									<Picker.Item label="None" value="" />
 									{this.state.customTraits.classes.filter((clas, index) => 
 									{ 
@@ -907,7 +887,7 @@ export default class App extends React.Component {
 									})
 									.map((clas, index) => {
 										return (
-											<Picker.Item label={clas.Name} value={clas.id} />
+											<Picker.Item key={clas.id} label={clas.Name} value={clas.id} />
 										);
 									})}
 									<Picker.Item label="Artificer" value="artificer" />
@@ -931,8 +911,7 @@ export default class App extends React.Component {
 									<Picker
 										selectedValue={this.state.newTrait.primaryStat}
 										style={this.styles.modalSettingPickerMed}
-										onValueChange={(itemValue, itemIndex) => this.setSetting("primaryStat", itemValue, 'newTrait')}
-										mode="dropdown" >
+										onValueChange={(itemValue, itemIndex) => this.setSetting("primaryStat", itemValue, 'newTrait')} >
 										<Picker.Item label="Pick" value="" />
 										<Picker.Item label="STR" value="S" />
 										<Picker.Item label="CON" value="E" />
@@ -949,8 +928,7 @@ export default class App extends React.Component {
 									<Picker
 										selectedValue={this.state.newTrait.secondaryStat}
 										style={this.styles.modalSettingPickerMed}
-										onValueChange={(itemValue, itemIndex) => this.setSetting("secondaryStat", itemValue, 'newTrait')}
-										mode="dropdown" >
+										onValueChange={(itemValue, itemIndex) => this.setSetting("secondaryStat", itemValue, 'newTrait')} >
 										<Picker.Item label="Pick" value="" />
 										<Picker.Item label="STR" value="S" />
 										<Picker.Item label="CON" value="E" />
@@ -967,8 +945,7 @@ export default class App extends React.Component {
 									<Picker
 										selectedValue={this.state.newTrait.weapon}
 										style={this.styles.modalSettingPickerMed}
-										onValueChange={(itemValue, itemIndex) => this.setSetting("weapon", itemValue, 'newTrait')}
-										mode="dropdown" >
+										onValueChange={(itemValue, itemIndex) => this.setSetting("weapon", itemValue, 'newTrait')} >
 										<Picker.Item label="Pick" value="" />
 										<Picker.Item label="None" value="none" />
 										<Picker.Item label="One-handed Melee" value="one-melee" />
@@ -986,8 +963,7 @@ export default class App extends React.Component {
 									<Picker
 										selectedValue={this.state.newTrait.armor}
 										style={this.styles.modalSettingPickerMed}
-										onValueChange={(itemValue, itemIndex) => this.setSetting("armor", itemValue, 'newTrait')}
-										mode="dropdown" >
+										onValueChange={(itemValue, itemIndex) => this.setSetting("armor", itemValue, 'newTrait')} >
 										<Picker.Item label="Pick" value="" />
 										<Picker.Item label="None" value="none" />
 										<Picker.Item label="Light" value="light" />
@@ -1002,8 +978,7 @@ export default class App extends React.Component {
 									<Picker
 										selectedValue={this.state.newTrait.hp}
 										style={this.styles.modalSettingPickerMed}
-										onValueChange={(itemValue, itemIndex) => this.setSetting("hp", itemValue, 'newTrait')}
-										mode="dropdown" >
+										onValueChange={(itemValue, itemIndex) => this.setSetting("hp", itemValue, 'newTrait')} >
 										<Picker.Item label="Pick" value="" />
 										<Picker.Item label="d6" value="d6" />
 										<Picker.Item label="d8" value="d8" />
@@ -1080,12 +1055,12 @@ export default class App extends React.Component {
 						renderItem={this._renderCharacterShield}
 						getItemLayout={this._getItemLayout}
 						windowSize={5}
-						ref={component => this._listScroll = component}
+						ref={component => {this._listScroll = component}}
 						style={[this.styles.leftBar, this.state.introStep === 1 ? this.styles.overOverlay : {}]}
 					/>
 				
 					<ScrollView 
-						ref={component => this._textScroll = component}
+						ref={component => {this._textScroll = component}}
 						style={[this.styles.rightText, this.state.messages.intro ? this.styles.overOverlay : {}]}>
 						<View style={this.keyboardPadding()}>
 							{this.state.messages.intro && this.state.loaded &&
@@ -1099,7 +1074,7 @@ export default class App extends React.Component {
 									value={this.state.charText}
 									onChangeText={(value) => this.setState({ charText: value })}
 									multiline={true}
-									ref={component => this._text = component}
+									ref={component => {this._text = component}}
 									underlineColorAndroid='transparent'
 								/>
 							}
@@ -1108,7 +1083,9 @@ export default class App extends React.Component {
 				
 				</View>
 				
+				</SafeAreaView>
 			</ImageBackground>
+			</SafeAreaProvider>
 		);
 	}
 	
@@ -1494,13 +1471,13 @@ export default class App extends React.Component {
 	}
 
 	componentDidMount() {
-		AppState.addEventListener('change', this._handleAppStateChange);
+		this.appStateListener = AppState.addEventListener('change', this._handleAppStateChange);
 		this.keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', this._keyboardDidShow);
 		this.keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', this._keyboardDidHide);
 	}
 
 	componentWillUnmount() {
-		AppState.removeEventListener('change', this._handleAppStateChange);
+		this.appStateListener.remove();
 		this.keyboardDidShowListener.remove();
 		this.keyboardDidHideListener.remove();
 	}
@@ -2221,43 +2198,46 @@ export default class App extends React.Component {
 	}
 
 	async exportContent () {
+		const path = BlobUtil.fs.dirs.CacheDir + '/' + EXPORT_FILE
 		try {
-			const granted = await PermissionsAndroid.request(
-				PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE
-			);
-			if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-				const dir = fs.DownloadDirectoryPath; // TODO make this usable for ios https://github.com/itinance/react-native-fs
-				const NEW_FILE_PATH = dir + '/NPCG';
-				await fs.writeFile(NEW_FILE_PATH, JSON.stringify({characters: this.state.characters, customTraits: this.state.customTraits}));
-				Alert.alert(
-					"Success",
-					"All data exported to file 'NPCG' in your Downloads folder. When moving to a new phone, select this file with 'import content' to keep all your data!",
-					[
-						{ text: "OK", onPress: () => {}}
-					],
-					{ cancelable: true }
-				);
-
-			} else {
-				// permission denied
-			}
-		} 
-		catch (err) {
+			await BlobUtil.fs.writeFile(path, JSON.stringify({characters: this.state.characters, customTraits: this.state.customTraits}), 'utf8');
+			const [saved] = await saveDocuments({
+				sourceUris: ['file://' + encodeURI(path)],
+				mimeType: 'text/plain',
+				fileName: EXPORT_FILE,
+			});
+			if (saved.error) throw new Error(saved.error)
 			Alert.alert(
-				"Error",
-				"An error has occured: "+err,
+				"Success",
+				"All data exported to file '" + EXPORT_FILE + "'. When moving to a new phone, select this file with 'import content' to keep all your data!",
 				[
 					{ text: "OK", onPress: () => {}}
 				],
 				{ cancelable: true }
 			);
+		} 
+		catch (err) {
+			if (!isCancel(err)) {
+				Alert.alert(
+					"Error",
+					"An error has occured: "+err,
+					[
+						{ text: "OK", onPress: () => {}}
+					],
+					{ cancelable: true }
+				);
+			}
+		}
+		finally {
+			BlobUtil.fs.unlink(path).catch(() => {})
 		}
 	}
 
 	async importContent () {
 		try {
-			const res = await DocumentPicker.pick({ type: [DocumentPicker.types.allFiles] })
-			let contents = JSON.parse(await fs.readFile(res.uri, 'utf8'))
+			const [file] = await pick({ type: [types.allFiles] })
+			const path = Platform.OS === 'ios' ? decodeURIComponent(file.uri.replace('file://', '')) : file.uri
+			let contents = JSON.parse(await BlobUtil.fs.readFile(path, 'utf8'))
 			if (!contents || !contents.characters || !contents.customTraits) throw new Error("")
 			let dupObj = {duplicates: false}
 			let characters = this.concatWithoutDuplicates(this.state.characters, contents.characters, dupObj)
@@ -2283,7 +2263,7 @@ export default class App extends React.Component {
 			);
 		} 
 		catch (err) {
-			if (!DocumentPicker.isCancel(err)) {
+			if (!isCancel(err)) {
 				Alert.alert(
 					"Error",
 					"Invalid file. Please select an 'NPCG' file exported by this app.",
@@ -2324,12 +2304,9 @@ export default class App extends React.Component {
 	
 // ==================================================================
 // Styles
- d = Dimensions.get("window")
-
 	styles = StyleSheet.create({
 		background: {
-			width: this.d.width,
-			height: this.d.height,
+			flex: 1,
 			flexDirection: 'column'
 		},
 		
@@ -2378,9 +2355,8 @@ export default class App extends React.Component {
 		
 		belowTopBar: {
 			width: '100%',
-			height: this.d.height - 140,
+			flex: 1,
 			flexDirection: 'row',
-			paddingBottom: 50
 		},
 		
 		rightText: {
@@ -2396,6 +2372,7 @@ export default class App extends React.Component {
 			paddingTop: 25,
 			margin: 0,
 			fontSize: 16,
+			color: '#000000',
 		},
 
 		customizeTextInput: {
@@ -2593,42 +2570,15 @@ export default class App extends React.Component {
 		},
 		
 		modalSettingPicker: {
-			width: 120,
-			margin: 0,
-			padding: 0,
-			marginTop: -13,
-			height: 50,
-			color: '#ffffff',
-			transform: [
-				{ scaleX: 1.25 }, 
-				{ scaleY: 1.25 },
-			]
+			width: 120
 		},
 		
 		modalSettingPickerMed: {
-			width: 100,
-			margin: 0,
-			padding: 0,
-			marginTop: -13,
-			height: 50,
-			color: '#ffffff',
-			transform: [
-				{ scaleX: 1.25 }, 
-				{ scaleY: 1.25 },
-			],
+			width: 100
 		},
 		
 		modalSettingPickerThin: {
-			width: 80,
-			margin: 0,
-			padding: 0,
-			marginTop: -13,
-			height: 50,
-			color: '#ffffff',
-			transform: [
-				{ scaleX: 1.25 }, 
-				{ scaleY: 1.25 },
-			]
+			width: 80
 		},
 
 		modalSettingCheckbox: {
@@ -2636,24 +2586,6 @@ export default class App extends React.Component {
 			height: 30,
 			resizeMode: 'stretch',
 			opacity: 1
-		},
-
-		multiSelectBackground: {
-			backgroundColor: 'transparent'
-		},
-
-		multiSelectText: {
-			color: '#ffffff',
-			fontSize: 20,
-		},
-
-		multiSelectTextSmall: {
-			color: '#ffffff',
-			fontSize: 14,
-		},
-
-		multiSelectSearch: {
-			display: 'none'
 		},
 
 		redOutline: {
@@ -2667,8 +2599,10 @@ export default class App extends React.Component {
 
 		overlay: {
 			position: 'absolute',
-			width: '100%',
-			height: '100%', 
+			top: 0,
+			left: 0,
+			right: 0,
+			bottom: 0,
 			opacity: 0.8,
 			backgroundColor: 'black',
 			zIndex: 1000,
